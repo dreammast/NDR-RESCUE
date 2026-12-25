@@ -1,0 +1,1132 @@
+# Project: Dellivery NDR Rescue
+## AI-Powered Non-Delivery Report Recovery Platform
+
+Act as a senior Forward Deployed Engineer, full-stack developer, AI engineer, backend architect, and product designer.
+
+Your responsibility is to design and build a complete, functional, professional NDR Rescue application for Dellivery.
+
+This is a real-world logistics automation problem. Do not build a simple chatbot, static dashboard, UI-only prototype, or demonstration with fake data.
+
+Build an end-to-end application that connects to the provided TMS sandbox, retrieves real NDR shipment events, communicates with customers through a WhatsApp-style web chat, understands customer responses in multiple Indian languages, resolves delivery issues, updates the TMS, and provides an operations dashboard for the Dellivery team.
+
+The application must be usable, understandable to non-technical operations managers, and demonstrable during a Forward Deployed Engineer evaluation.
+
+---
+
+# 1. BUSINESS PROBLEM
+
+Dellivery provides logistics services for approximately 2,000 D2C brands.
+
+Approximately 18% of cash-on-delivery shipments fail on the first delivery attempt.
+
+Common reasons include:
+
+- Customer unavailable or unreachable.
+- Incorrect or incomplete delivery address.
+- Customer claims they did not place the order.
+- Customer is not ready to pay cash.
+- Customer refuses delivery.
+- Other delivery-related issues.
+
+Currently, the operations team manually calls customers using spreadsheets.
+
+The new application must automate the recovery process using a multilingual AI conversation agent.
+
+### Business objectives
+
+1. Contact NDR customers within 30 minutes of delivery failure.
+2. Communicate in the customer's preferred language.
+3. Understand the reason for failed delivery.
+4. Collect missing information.
+5. Suggest an appropriate recovery action.
+6. Obtain customer confirmation.
+7. Update the TMS correctly.
+8. Give operations staff complete visibility.
+9. Allow human intervention whenever required.
+10. Reduce unnecessary return-to-origin shipments.
+
+### Business targets
+
+- Reduce pilot-brand RTO rate from 31% to below 24% within four weeks.
+- Achieve more than 70% re-attempt success.
+- Median resolution time below two hours.
+- Keep AI operating cost below ₹10 per rescued shipment as a financial target to evaluate.
+
+Never display these targets as actual achieved performance unless supported by real application data.
+
+---
+
+# 2. PRODUCT STRUCTURE
+
+Build one integrated application called:
+
+DELLIVERY
+NDR RESCUE OPERATIONS PLATFORM
+
+The application must contain three interconnected experiences:
+
+1. Operations Dashboard.
+2. AI Customer Rescue Chat.
+3. TMS Integration and Automation Engine.
+
+All three must use the same backend and database.
+
+Do not build them as disconnected applications.
+
+## Application navigation
+
+Create a simple left-side navigation menu:
+
+- Overview
+- NDR Shipments
+- Conversations
+- Live Monitoring
+- Analytics
+- Brand Configuration
+- Settings
+
+At the bottom display:
+
+- Logged-in employee.
+- Role.
+- System connection status.
+- Logout.
+
+Keep the navigation understandable and avoid unnecessary menu items.
+
+---
+
+# 3. DESIGN AND USER EXPERIENCE
+
+The application should look like a real enterprise logistics management product.
+
+Do not use an exaggerated AI-generated dashboard style.
+
+Avoid:
+- Excessive gradients.
+- Glassmorphism.
+- Floating decorative elements.
+- Unnecessary animations.
+- Too many colorful cards.
+- Large empty hero sections.
+- Artificial-looking AI graphics.
+- Complicated charts.
+- Excessive rounded cards.
+- Marketing-style landing pages inside the admin application.
+
+### Design direction
+
+Use:
+- White or very light grey backgrounds.
+- Dark navy or charcoal text.
+- A restrained blue primary color.
+- Green for successful actions.
+- Amber for pending actions.
+- Red for failed or urgent cases.
+- Simple typography.
+- Consistent spacing.
+- Clear tables.
+- Readable labels.
+- Small, useful icons.
+- Responsive layouts.
+
+The design must prioritize information visibility and usability.
+
+### General layout
+
+Desktop-first layout with:
+
+- Sidebar: approximately 240px.
+- Header with page title and account information.
+- Main content with consistent spacing.
+- Clear section headings.
+- Search and filters above data tables.
+- Pagination for large datasets.
+
+Use a consistent design system across every screen.
+
+---
+
+# 4. OVERVIEW DASHBOARD
+
+Create an executive dashboard for Dellivery operations managers.
+
+The dashboard should answer:
+
+- How many NDR shipments have arrived?
+- How many customers have been contacted?
+- How many conversations have been resolved?
+- How many shipments have been rescued?
+- How many cases require human intervention?
+- How many shipments are still awaiting a response?
+
+### KPI cards
+
+Display:
+
+1. Total NDRs.
+2. Customers Contacted.
+3. Conversations Resolved.
+4. Shipments Rescued.
+5. Rescue Rate.
+6. Pending Human Review.
+
+### Analytics
+
+Add simple, meaningful visualizations:
+
+- NDR volume by day.
+- Rescued versus unresolved shipments.
+- Failure reasons distribution.
+- Rescue rate by brand.
+- Language-wise conversation performance.
+- Resolution time distribution.
+- TMS action success/failure.
+
+### Cost analytics
+
+Calculate:
+
+Cost per rescued shipment =
+Total AI cost + messaging cost + attributable infrastructure cost
+divided by verified rescued shipments.
+
+Also display estimated RTO cost avoided using the client's ₹150–₹200 cost range.
+
+Show actual data and clearly distinguish estimates from verified results.
+
+Every dashboard metric must be calculated from backend/database records.
+
+Do not hardcode dashboard statistics.
+
+---
+
+# 5. NDR SHIPMENT MANAGEMENT
+
+Create a shipment management page containing all NDR records fetched from the TMS.
+
+### Table columns
+
+- AWB Number.
+- NDR ID.
+- Brand.
+- Customer.
+- Failure Reason.
+- Preferred Language.
+- Attempt Time.
+- Conversation Status.
+- Recovery Status.
+- Assigned Employee.
+- Last Updated.
+- Actions.
+
+### Filters
+
+Provide:
+
+- Search by AWB.
+- Search by customer or NDR ID, with appropriate access controls.
+- Brand.
+- Failure reason.
+- Language.
+- Conversation status.
+- Recovery outcome.
+- Date range.
+- Assigned employee.
+
+### Status labels
+
+Use understandable labels:
+
+- New NDR.
+- Contact Initiated.
+- Awaiting Customer.
+- Reminder Sent.
+- Address Correction Pending.
+- Awaiting Confirmation.
+- Re-attempt Scheduled.
+- Prepaid Link Sent.
+- RTO Confirmed.
+- Human Review Required.
+- Customer Opted Out.
+- Resolved.
+
+### Shipment detail page
+
+When a user selects a shipment, show:
+
+- Shipment information.
+- Brand details.
+- Delivery attempt information.
+- NDR reason.
+- Customer language.
+- Masked contact details.
+- Current recovery status.
+- Conversation history.
+- TMS write-back history.
+- Complete shipment timeline.
+
+Provide buttons to open the associated conversation and take over the case.
+
+---
+
+# 6. CUSTOMER CONVERSATION EXPERIENCE
+
+Build a WhatsApp-style web chat interface.
+
+This is the communication channel for the pilot. It should be functional, not just a static mockup.
+
+Each NDR shipment must have its own conversation.
+
+### Chat layout
+
+Display:
+
+- Customer name or masked identity.
+- AWB number.
+- Brand.
+- Language.
+- Shipment failure reason.
+- Conversation messages.
+- Message timestamps.
+- Delivery and processing indicators.
+- Current conversation state.
+
+The customer should see a clean chat interface with:
+
+- Message bubbles.
+- Text input.
+- Send button.
+- Language selection.
+- Clear confirmation messages.
+
+Use a responsive mobile-first customer chat layout.
+
+### Conversation initiation
+
+When an NDR is detected:
+
+1. Retrieve the shipment from TMS.
+2. Check whether the shipment already has a conversation.
+3. Create a conversation if one does not exist.
+4. Determine the preferred language.
+5. Generate an appropriate introductory message.
+6. Deliver the message through the chat channel.
+7. Save the message and event in PostgreSQL.
+
+The conversation must be initiated according to the shipment failure reason.
+
+---
+
+# 7. MULTILINGUAL AI AGENT
+
+Implement an AI-powered conversation agent using Python, FastAPI, and LangGraph.
+
+Support:
+
+- English.
+- Hindi.
+- Hinglish.
+- Tamil.
+
+The agent must understand both formal and informal customer messages.
+
+Examples:
+
+English:
+"Please deliver tomorrow evening."
+
+Hinglish:
+"Kal shaam bhej dena."
+
+Hindi:
+"कल शाम को भेज दीजिए।"
+
+Tamil:
+"நாளை மாலை அனுப்புங்கள்."
+
+The agent should understand the intent and respond naturally in the same language and script where possible.
+
+Do not make the conversation sound robotic.
+
+### Agent responsibilities
+
+- Understand the customer's message.
+- Detect language.
+- Identify intent.
+- Extract relevant information.
+- Identify missing information.
+- Ask only necessary follow-up questions.
+- Validate extracted information.
+- Obtain explicit confirmation.
+- Execute the permitted action through backend services.
+- Confirm successful results to the customer.
+
+### Supported intents
+
+- Reschedule delivery.
+- Correct delivery address.
+- Switch COD to prepaid.
+- Customer never ordered.
+- Customer refuses delivery.
+- Customer wants to cancel or decline.
+- Customer requests human assistance.
+- STOP / opt-out.
+- Abuse.
+- Unclear or unrelated message.
+
+### Important architecture rule
+
+Never allow the LLM to directly execute arbitrary TMS API calls.
+
+Use this controlled process:
+
+Customer message
+→ Intent classification
+→ Structured extraction
+→ Business rule validation
+→ Customer confirmation
+→ Backend action
+→ TMS verification
+→ Customer response.
+
+The backend is responsible for deciding whether an action is permitted.
+
+---
+
+# 8. FAILURE-REASON-SPECIFIC CONVERSATION FLOWS
+
+Implement each journey separately.
+
+## A. Customer unreachable
+
+Ask the customer whether they would like another delivery attempt.
+
+Collect:
+
+- Preferred date.
+- Preferred time slot.
+
+Permitted slots:
+- Morning.
+- Afternoon.
+- Evening.
+
+Validate:
+
+- Today through three days ahead.
+- Sundays are not allowed.
+- Slot must be supported by TMS.
+
+Ask the customer to confirm before scheduling.
+
+Only after successful TMS verification should the conversation say the shipment was rescheduled.
+
+## B. Incorrect address
+
+Collect:
+
+- House number.
+- Street or locality.
+- Landmark.
+- Pincode.
+
+Validate the pincode using the TMS serviceability endpoint.
+
+If serviceable:
+- Display the corrected address.
+- Ask the customer to confirm.
+- Update TMS after confirmation.
+
+If not serviceable:
+- Explain politely.
+- Ask for a corrected pincode or transfer to human support.
+
+Never silently replace an address.
+
+## C. Customer not ready for COD
+
+Offer the permitted option to switch to prepaid.
+
+Steps:
+
+1. Explain the prepaid option.
+2. Ask whether the customer wants to switch.
+3. Confirm the decision.
+4. Call the TMS payment-mode endpoint.
+5. Retrieve the official payment link.
+6. Send the payment link.
+7. Track payment status separately.
+
+Never promise a discount, refund, free delivery, or other benefit.
+
+Never say payment is complete unless verified by TMS.
+
+## D. Customer claims they never ordered
+
+Ask politely whether another household member may have placed the order.
+
+If the customer confirms that the order belongs to someone else:
+- Continue the appropriate recovery conversation.
+
+If the customer insists they never ordered:
+- Stop persuasion.
+- Mark the shipment for RTO using TMS.
+- Confirm the action appropriately.
+
+## E. Customer refuses delivery
+
+Do not pressure the customer.
+
+Close politely and follow the client's permitted refusal/RTO workflow.
+
+Do not invent a cancellation API if one is not documented.
+
+## F. Abusive or inappropriate messages
+
+Respond politely.
+
+Example:
+
+"I understand your concern. I will close this conversation and our team can assist if needed."
+
+Do not argue, retaliate, or repeatedly message the customer.
+
+## G. STOP
+
+If the customer sends STOP or a recognized opt-out equivalent:
+
+1. Detect it before normal LLM processing.
+2. Persist the opt-out.
+3. Call the TMS opt-out endpoint.
+4. Stop all future automated messages.
+5. Record the event in the timeline.
+
+This rule must apply to future NDR events for the same customer.
+
+## H. No response
+
+Allow the configured response window.
+
+Send exactly one reminder.
+
+If the customer does not reply after the reminder:
+- Stop automation.
+- Mark the conversation for human review.
+- Record the reminder and escalation in the timeline.
+
+Do not repeatedly message the customer.
+
+---
+
+# 9. LANGGRAPH ORCHESTRATION
+
+Create an explicit state-based agent architecture.
+
+Recommended nodes:
+
+- receive_message
+- mask_pii
+- detect_opt_out
+- detect_abuse
+- detect_language
+- classify_intent
+- extract_information
+- validate_information
+- request_clarification
+- request_confirmation
+- execute_tms_action
+- verify_tms_action
+- generate_customer_response
+- update_timeline
+- escalate_to_human
+- close_conversation
+
+Implement state persistence using PostgreSQL-backed checkpoints or equivalent durable conversation storage.
+
+Every transition must be recorded.
+
+Handle incomplete, ambiguous, repeated, and out-of-order customer messages.
+
+The AI should not guess missing address details, delivery dates, or payment information.
+
+---
+
+# 10. TMS INTEGRATION
+
+Base URL:
+
+https://d2fx6o52qv8n2b.cloudfront.net
+
+Read the actual API documentation at the root endpoint before implementing the integration.
+
+Create a dedicated TMS client using HTTPX.
+
+Documented capabilities include:
+
+- Tenant creation.
+- NDR retrieval.
+- Shipment retrieval.
+- Re-attempt scheduling.
+- Address updates.
+- Payment-mode switching.
+- RTO confirmation.
+- Customer opt-out.
+- Pincode serviceability.
+- Webhook registration.
+
+### Important constraints
+
+- 30 requests per minute per API key.
+- NDR API is paginated.
+- Page size is 50.
+- API sometimes returns 500 errors.
+- Webhooks may drop events.
+- Write responses may be lost after the operation succeeds.
+
+### Required integration behaviour
+
+Implement:
+
+1. Retry with exponential backoff and jitter.
+2. Respect HTTP 429 and Retry-After.
+3. Global rate limiting per API key.
+4. Pagination.
+5. Persistent polling checkpoints.
+6. Duplicate NDR prevention.
+7. Idempotency-Key for write operations.
+8. Operation status tracking.
+9. Verification after uncertain write outcomes.
+10. Structured error handling.
+
+For every logical TMS action, generate a stable operation ID and idempotency key.
+
+Reuse the same key during retries.
+
+Do not create a new key for a retry of the same logical operation.
+
+Before scheduling a new attempt, inspect the shipment state and prevent an already completed or pending operation from being duplicated.
+
+Never tell the customer an action succeeded until its result has been verified.
+
+---
+
+# 11. BACKGROUND PROCESSING
+
+Use Redis and Celery or an equivalent durable background worker.
+
+Implement:
+
+### NDR polling worker
+
+- Poll TMS at a configurable interval.
+- Process paginated events.
+- Deduplicate using NDR ID.
+- Save new events.
+- Trigger conversations.
+
+### Reminder worker
+
+- Check conversations awaiting responses.
+- Send one reminder.
+- Record reminder timestamp.
+- Escalate after the configured response window.
+
+### TMS operation worker
+
+- Process confirmed actions.
+- Retry transient failures.
+- Reconcile uncertain writes.
+- Update shipment state.
+
+### Analytics worker
+
+- Aggregate operational metrics.
+- Track cost.
+- Calculate rescue performance.
+
+Make all workers safe to restart without creating duplicate operations.
+
+---
+
+# 12. OPERATIONS CONVERSATION MANAGEMENT
+
+Create a dedicated Conversations screen.
+
+Show all customer conversations with:
+
+- Customer identity (masked).
+- AWB.
+- Brand.
+- Language.
+- Failure reason.
+- Last customer response.
+- Conversation state.
+- Assigned employee.
+
+Provide a search and filters.
+
+### Conversation detail view
+
+Use a simple three-column desktop layout:
+
+Left:
+- Shipment details.
+- Customer details.
+- NDR reason.
+
+Middle:
+- Full conversation history.
+
+Right:
+- Structured recovery information.
+- TMS action status.
+- Timeline.
+- Internal notes.
+
+### Human takeover
+
+Provide:
+
+- Take over.
+- Pause AI.
+- Resume AI.
+- Assign employee.
+- Add internal note.
+- Resolve conversation.
+
+When a human takes over:
+
+- Disable automated outgoing messages.
+- Prevent automated actions from executing.
+- Save the takeover event.
+- Display the assigned employee.
+- Allow the employee to reply.
+
+Implement proper locking to prevent simultaneous human and AI actions.
+
+---
+
+# 13. ANALYTICS AND BUSINESS REPORTING
+
+Build analytics using real application data.
+
+Metrics:
+
+- Total NDRs.
+- Contacted customers.
+- Contact rate.
+- Resolved conversations.
+- Verified rescued shipments.
+- Rescue rate.
+- Re-attempt scheduled.
+- Successful re-attempt delivery.
+- RTO confirmed.
+- Opt-outs.
+- Human escalations.
+- Median resolution time.
+- AI and messaging costs.
+- Cost per rescued shipment.
+
+Add filters for:
+
+- Date range.
+- Brand.
+- Language.
+- Failure reason.
+- Outcome.
+
+Clearly distinguish:
+- Recovery actions scheduled.
+- Shipments actually delivered.
+- Shipments returned to origin.
+
+Do not report scheduled re-attempts as successful deliveries.
+
+---
+
+# 14. BRAND CONFIGURATION
+
+Create a simple brand settings page.
+
+Allow administrators to configure:
+
+- Brand name.
+- Conversation tone.
+- Supported languages.
+- Allowed recovery actions.
+- Reminder response window.
+- Brand-specific message templates.
+- Escalation settings.
+
+Validate every configuration on the backend.
+
+Brand settings must never override global safety rules, opt-out requirements, or TMS constraints.
+
+---
+
+# 15. DATABASE ARCHITECTURE
+
+Use PostgreSQL and SQLAlchemy.
+
+Create the following entities:
+
+- users
+- roles
+- brands
+- brand_configs
+- customers
+- shipments
+- ndr_events
+- conversations
+- messages
+- conversation_states
+- conversation_outcomes
+- tms_operations
+- shipment_timeline
+- reminders
+- opt_out_records
+- human_assignments
+- internal_notes
+- agent_usage
+- audit_logs
+
+Use UUID primary keys where appropriate.
+
+Create indexes for:
+
+- AWB.
+- NDR ID.
+- Conversation ID.
+- Shipment status.
+- Brand.
+- Created timestamp.
+- TMS operation ID.
+
+Add database migrations using Alembic.
+
+Use unique constraints and transactions for idempotency and concurrency control.
+
+---
+
+# 16. SECURITY AND PRIVACY
+
+Implement:
+
+- Backend-only TMS credentials.
+- Environment-based secret management.
+- Authentication for operations users.
+- Role-based access control.
+- PII masking before LLM requests.
+- Redacted application logs.
+- Encryption for sensitive stored data.
+- Restricted access to customer details.
+- Audit logs for human actions.
+- Persistent opt-out records.
+- Input validation.
+- Rate limiting on application endpoints.
+
+Never send actual customer phone numbers or full delivery addresses to third-party AI logging systems.
+
+Treat customer messages as untrusted input.
+
+Do not expose API keys or internal stack traces through frontend responses.
+
+---
+
+# 17. AUTOMATED EVALUATION ENDPOINTS
+
+The following endpoints are mandatory and must be implemented exactly.
+
+Enable them using an environment flag.
+
+### Start conversation
+
+POST /api/eval/conversations
+
+Request:
+
+{
+  "awb": "shipment_awb",
+  "tms_api_key": "sandbox_key"
+}
+
+Response:
+
+{
+  "conversation_id": "conversation_id",
+  "messages": [
+    {
+      "text": "Customer-facing message"
+    }
+  ]
+}
+
+The endpoint must retrieve the requested shipment from the TMS using the supplied key.
+
+Do not use hardcoded AWBs or shipment records.
+
+### Send customer message
+
+POST /api/eval/conversations/{id}/messages
+
+Request:
+
+{
+  "text": "Customer message"
+}
+
+Response:
+
+{
+  "messages": [
+    {
+      "text": "Agent reply"
+    }
+  ]
+}
+
+The endpoint must wait until the agent has finished processing the message and any relevant TMS write-back.
+
+Return the complete agent replies generated during that turn.
+
+### Evaluation requirements
+
+- Enable only when the evaluation environment flag is true.
+- Preserve the exact endpoint paths.
+- Preserve request and response field names.
+- Support English, Hinglish, Hindi, and Tamil.
+- Persist conversation state.
+- Execute actual TMS operations.
+- Handle repeated requests safely.
+- Ensure correct operation verification.
+
+---
+
+# 18. EVALUATION HARNESS
+
+Use all 300 supplied sample conversations.
+
+Read the original sample_conversations.jsonl and understand its actual structure and gold outcome format before implementing the evaluator.
+
+Implement:
+
+- Intent accuracy.
+- Action accuracy.
+- Address extraction accuracy.
+- Date extraction accuracy.
+- Slot extraction accuracy.
+- Language detection accuracy.
+- STOP compliance.
+- Reminder compliance.
+- TMS write-back accuracy.
+- Duplicate-operation detection.
+
+Calculate performance by language and action type.
+
+Include a summary report showing:
+- Total evaluated.
+- Correct outcomes.
+- Incorrect outcomes.
+- Accuracy percentage.
+- Safety violations.
+- TMS operation failures.
+
+Do not modify the original evaluation dataset.
+
+---
+
+# 19. FRONTEND TECHNOLOGY
+
+Use:
+
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- React Router.
+- TanStack Query.
+- Recharts.
+- Lucide icons.
+
+Build reusable components:
+
+- Sidebar.
+- Header.
+- KPI cards.
+- Shipment table.
+- Status badge.
+- Search and filters.
+- Conversation panel.
+- Message bubble.
+- Timeline.
+- Analytics charts.
+- Confirmation modal.
+- Notification/toast.
+- Loading and empty states.
+
+Connect every functional component to the actual FastAPI backend.
+
+Do not use mock data in production views.
+
+If the backend is disconnected, show a clear connection error rather than silently presenting fabricated information.
+
+---
+
+# 20. BACKEND API STRUCTURE
+
+Organize FastAPI endpoints:
+
+/api/auth
+/api/dashboard
+/api/shipments
+/api/conversations
+/api/messages
+/api/operations
+/api/analytics
+/api/brands
+/api/settings
+/api/timeline
+/api/eval
+
+Use:
+
+- Pydantic schemas.
+- SQLAlchemy models.
+- Service layer.
+- Repository layer where appropriate.
+- Dependency injection.
+- Consistent error responses.
+- API documentation.
+- Structured logging.
+
+Keep the LLM, business rules, TMS integration, and frontend API responsibilities separate.
+
+---
+
+# 21. DEPLOYMENT
+
+Prepare the application for deployment.
+
+Frontend:
+- Vercel.
+
+Backend:
+- Render or Railway.
+
+Database:
+- PostgreSQL.
+
+Queue:
+- Redis.
+
+Workers:
+- Separate background worker service.
+
+Use environment variables.
+
+Create:
+- .env.example
+- Dockerfile
+- docker-compose.yml
+- requirements.txt
+- package.json
+- Alembic migrations.
+- README.md.
+
+Never commit secrets, API keys, real customer data, or environment files.
+
+The public GitHub repository must contain source code and safe example configurations.
+
+---
+
+# 22. TESTING REQUIREMENTS
+
+Write tests for:
+
+- TMS authentication.
+- Pagination.
+- HTTP 429 handling.
+- HTTP 500 retries.
+- Lost write responses.
+- Idempotency.
+- Duplicate NDR events.
+- Date validation.
+- Sunday rejection.
+- Pincode validation.
+- Address confirmation.
+- Prepaid payment-link handling.
+- RTO confirmation.
+- STOP.
+- Abuse.
+- One-reminder rule.
+- Human takeover.
+- Conversation persistence.
+- Evaluation endpoints.
+
+Include integration tests against the actual sandbox.
+
+Include simulated failure tests for uncertain TMS writes.
+
+---
+
+# 23. DELIVERY AND ACCEPTANCE CRITERIA
+
+The project is not complete merely because the pages render.
+
+The following must work:
+
+1. Create a TMS tenant.
+2. Connect the application to TMS.
+3. Fetch real NDR records.
+4. Display those records in the dashboard.
+5. Create a conversation for a shipment.
+6. Start the conversation in the correct language.
+7. Process real customer messages.
+8. Collect structured customer information.
+9. Validate dates, slots, and pincodes.
+10. Ask for customer confirmation.
+11. Execute the appropriate TMS operation.
+12. Verify the write-back.
+13. Display the updated shipment status.
+14. Save the complete timeline.
+15. Send one reminder when appropriate.
+16. Stop messaging opted-out customers.
+17. Allow human takeover.
+18. Calculate actual operational metrics.
+19. Run the 300-conversation evaluation.
+20. Deploy the application and enable the evaluation endpoints.
+
+---
+
+# 24. DEVELOPMENT INSTRUCTIONS
+
+Follow these development rules strictly.
+
+1. Inspect the provided project and uploaded pilot-pack files before coding.
+2. Read the client brief and kick-off transcript.
+3. Read the actual TMS API documentation.
+4. Understand the NDR event schema and gold conversation schema.
+5. Create the architecture and discovery document.
+6. Implement backend integration before building the full frontend.
+7. Implement the conversation engine.
+8. Connect the actual TMS operations.
+9. Build the operations dashboard.
+10. Run automated tests.
+11. Deploy and verify the evaluation endpoints.
+
+Do not generate the entire application as a single untested code dump.
+
+Build in independent modules, test them, and integrate them.
+
+When an API schema is unknown, inspect the documentation or make a controlled test request. Never invent endpoints, request fields, or response fields.
+
+When an external service fails, report the actual error and provide a safe recovery strategy.
+
+Do not substitute simulated data for real TMS data without explicitly identifying it as test data.
+
+Prioritize correctness, clarity, reliability, security, and usability over decorative design.
+
+The final application should feel like a real logistics operations tool that a Dellivery operations manager can use without technical training.
+
+**Final objective: Build a complete, working, multilingual NDR rescue platform that demonstrably reduces manual operations and helps prevent avoidable RTO shipments.**

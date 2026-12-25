@@ -1,0 +1,6 @@
+{
+  "name": "Dellivery NDR Rescue",
+  "description": "Multilingual AI-powered Non-Delivery Report (NDR) recovery and TMS automation platform for Dellivery operations teams.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
