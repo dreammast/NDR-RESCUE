@@ -2,8 +2,16 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { apiFetch, setSessionToken } from './api';
 import type { AuthUser } from '../types';
 
+const DEFAULT_LOCAL_OPERATOR: AuthUser = {
+  id: 'demo-ops-admin',
+  name: 'Priya Nair',
+  email: 'ops@dellivery.in',
+  role: 'admin',
+  createdAt: new Date(0).toISOString(),
+};
+
 interface AuthContextValue {
-  user: AuthUser | null;
+  user: AuthUser;
   setupRequired: boolean;
   tmsConnected: boolean;
   loading: boolean;
@@ -16,16 +24,15 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [setupRequired, setSetupRequired] = useState(false);
+  const [user, setUser] = useState<AuthUser>(DEFAULT_LOCAL_OPERATOR);
   const [tmsConnected, setTmsConnected] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   const refreshStatus = async () => {
     try {
-      const status = await apiFetch<{ setupRequired: boolean; tmsConnected: boolean }>('/api/auth/status');
-      setSetupRequired(status.setupRequired);
+      const status = await apiFetch<{ setupRequired: boolean; tmsConnected: boolean; user?: AuthUser }>('/api/auth/status');
       setTmsConnected(status.tmsConnected);
+      if (status.user) setUser(status.user);
     } catch {
       // ignore transient error
     }
@@ -35,12 +42,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     (async () => {
       try {
-        const status = await apiFetch<{ setupRequired: boolean; tmsConnected: boolean }>('/api/auth/status');
+        const status = await apiFetch<{ setupRequired: boolean; tmsConnected: boolean; user?: AuthUser }>('/api/auth/status');
         if (!active) return;
-        setSetupRequired(status.setupRequired);
         setTmsConnected(status.tmsConnected);
+        if (status.user) setUser(status.user);
       } catch {
-        // leave default
+        // keep local default operator label while queries retry
       } finally {
         if (active) setLoading(false);
       }
@@ -55,7 +62,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setSessionToken(res.token);
     setUser(res.user);
-    setSetupRequired(false);
     await refreshStatus();
   };
 
@@ -66,22 +72,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setSessionToken(res.token);
     setUser(res.user);
-    setSetupRequired(false);
     await refreshStatus();
   };
 
   const logout = async () => {
-    try {
-      await apiFetch('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // ignore
-    }
     setSessionToken(null);
-    setUser(null);
+    await refreshStatus();
   };
 
   return (
-    <AuthContext.Provider value={{ user, setupRequired, tmsConnected, loading, login, setupAdmin, logout, refreshStatus }}>
+    <AuthContext.Provider value={{ user, setupRequired: false, tmsConnected, loading, login, setupAdmin, logout, refreshStatus }}>
       {children}
     </AuthContext.Provider>
   );

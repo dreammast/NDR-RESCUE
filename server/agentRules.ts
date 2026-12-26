@@ -50,7 +50,7 @@ export function detectOptOut(text: string): boolean {
 }
 
 const ABUSE_PATTERNS = [
-  /\b(idiot|stupid|scam|scammer|fraud|bastard|fuck|fucking|shit|asshole|bitch|moron|useless idiots|go to hell)\b/i,
+  /\b(idiots?|stupid|scams?|scammers?|frauds?|fraudsters?|cheats?|losers?|bastards?|fuck(?:ing|er|ers)?|shit|assholes?|bitch(?:es)?|morons?|useless|go to hell)\b/i,
   /\b(bakwas|chutiya|madarchod|behenchod|bc|mc|harami|ghatiya|bewakoof|kutte|kamina|pagal)\b/i,
   /(बकवास|चूतिया|बेवकूफ|हरामी|धोखाधड़ी|कमीना)/u,
   /(முட்டாள்|திருட்டு|மோசடி|கெட்ட|நாய்)/u,

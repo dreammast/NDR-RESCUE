@@ -16,6 +16,7 @@ import {
 import {
   appRateLimit,
   createUser,
+  ensureDefaultDemoUser,
   isSetupRequired,
   requireAuth,
   requireRole,
@@ -57,7 +58,7 @@ import type { ConversationRecord, RecoveryStatus, ShipmentRecord, SupportedLangu
 const evalSessionKeys = new Map<string, string>();
 
 const router = express.Router();
-router.use(appRateLimit(180));
+router.use(appRateLimit(360));
 
 function asyncHandler(fn: (req: AuthenticatedRequest, res: Response) => Promise<void>) {
   return (req: AuthenticatedRequest, res: Response) => {
@@ -285,6 +286,7 @@ router.get('/auth/status', (_req: Request, res: Response) => {
     setupRequired: isSetupRequired(),
     hasEnvAdmin: Boolean(process.env.ADMIN_PASSCODE),
     tmsConnected: Boolean(getActiveTmsApiKey()),
+    user: ensureDefaultDemoUser(),
   });
 });
 
@@ -385,6 +387,7 @@ router.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response) =
 });
 
 router.get('/auth/users', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
+  ensureDefaultDemoUser();
   const db = getDb();
   res.json({ users: db.users.map(getPublicUser) });
 });

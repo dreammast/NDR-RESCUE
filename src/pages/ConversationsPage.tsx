@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -40,6 +40,17 @@ interface DetailResponse {
   notes: InternalNote[];
 }
 
+const QUICK_TEST_PROMPTS = [
+  { label: 'EN: Sunday check', text: 'Tomorrow evening please' },
+  { label: 'EN: Mon evening', text: 'Monday evening please' },
+  { label: 'Hinglish', text: 'Parso shaam ko bhej dena' },
+  { label: 'Hindi prepaid', text: 'ऑनलाइन पेमेंट लिंक भेज दीजिए' },
+  { label: 'Tamil slot', text: 'நாளை மறுநாள் காலை அனுப்புங்கள்' },
+  { label: 'Addr 560038', text: '42 Indiranagar 100ft Rd, near CMH Metro, Bengaluru, 560038' },
+  { label: 'Yes confirm', text: 'Yes confirm' },
+  { label: 'STOP', text: 'STOP' },
+];
+
 export function ConversationsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -48,11 +59,12 @@ export function ConversationsPage() {
   const [q, setQ] = useState('');
   const [stateFilter, setStateFilter] = useState('');
   const [langFilter, setLangFilter] = useState('');
-  const [replyMode, setReplyMode] = useState<'human' | 'customer'>('human');
+  const [replyMode, setReplyMode] = useState<'human' | 'customer'>('customer');
   const [composerText, setComposerText] = useState('');
   const [noteText, setNoteText] = useState('');
   const [sending, setSending] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const listParams = new URLSearchParams();
   if (q) listParams.set('q', q);
@@ -117,20 +129,7 @@ export function ConversationsPage() {
 
   const handleSendMessage = async (e: FormEvent) => {
     e.preventDefault();
-    if (!activeId || !composerText.trim()) return;
-    setSending(true);
-    try {
-      const endpoint = replyMode === 'human'
-        ? `/api/conversations/${activeId}/reply`
-        : `/api/conversations/${activeId}/customer-message`;
-      await apiFetch(endpoint, { method: 'POST', body: JSON.stringify({ text: composerText.trim() }) });
-      setComposerText('');
-      await invalidate();
-    } catch (err) {
-      setToast({ msg: err instanceof Error ? err.message : 'Failed to send message.', type: 'error' });
-    } finally {
-      setSending(false);
-    }
+    await sendDirectText(composerText, replyMode);
   };
 
   const handleAddNote = async (e: FormEvent) => {
@@ -149,6 +148,27 @@ export function ConversationsPage() {
   };
 
   const detail = detailQuery.data;
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [detail?.messages.length, activeId]);
+
+  const sendDirectText = async (textToSend: string, mode: 'human' | 'customer') => {
+    if (!activeId || !textToSend.trim() || sending) return;
+    setSending(true);
+    try {
+      const endpoint = mode === 'human'
+        ? `/api/conversations/${activeId}/reply`
+        : `/api/conversations/${activeId}/customer-message`;
+      await apiFetch(endpoint, { method: 'POST', body: JSON.stringify({ text: textToSend.trim() }) });
+      setComposerText('');
+      await invalidate();
+    } catch (err) {
+      setToast({ msg: err instanceof Error ? err.message : 'Failed to send message.', type: 'error' });
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <AppLayout>
@@ -264,7 +284,7 @@ export function ConversationsPage() {
             </div>
 
             {/* Column 2: Full Conversation History + Human Takeover & Test Composer */}
-            <div className="xl:col-span-5 bg-white border border-slate-200 rounded-md flex flex-col min-h-[640px]">
+            <div className="xl:col-span-5 bg-white border border-slate-200 rounded-md flex flex-col lg:h-[calc(100vh-148px)] min-h-[580px] overflow-hidden">
               {detail ? (
                 <>
                   <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -287,42 +307,48 @@ export function ConversationsPage() {
                   </div>
 
                   {/* Takeover Toolbar */}
-                  <div className="px-3 py-2 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2 flex-wrap">
+                  <div className="px-3 py-2 border-b border-slate-100 bg-slate-50 flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <button type="button" disabled={sending} onClick={() => handleControl('takeover')} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap">
+                      <button type="button" disabled={sending} onClick={() => handleControl('takeover')} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap">
                         <Hand className="w-3 h-3" aria-hidden="true" /> Take over
                       </button>
                       {detail.conversation.aiPaused ? (
-                        <button type="button" disabled={sending || detail.conversation.state === 'Customer Opted Out'} onClick={() => handleControl('resume_ai')} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap">
+                        <button type="button" disabled={sending || detail.conversation.state === 'Customer Opted Out'} onClick={() => handleControl('resume_ai')} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap">
                           <Play className="w-3 h-3" aria-hidden="true" /> Resume AI
                         </button>
                       ) : (
-                        <button type="button" disabled={sending} onClick={() => handleControl('pause_ai')} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap">
+                        <button type="button" disabled={sending} onClick={() => handleControl('pause_ai')} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap">
                           <Pause className="w-3 h-3" aria-hidden="true" /> Pause AI
                         </button>
                       )}
-                      <button type="button" disabled={sending} onClick={() => handleControl('send_reminder')} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap">
+                      <button type="button" disabled={sending} onClick={() => handleControl('send_reminder')} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded hover:bg-slate-50 whitespace-nowrap">
                         <Bell className="w-3 h-3" aria-hidden="true" /> Remind ({detail.conversation.reminderSentCount}/1)
                       </button>
-                      <button type="button" disabled={sending} onClick={() => handleControl('resolve')} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded hover:bg-emerald-100 whitespace-nowrap">
+                      <button type="button" disabled={sending} onClick={() => handleControl('resolve')} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded hover:bg-emerald-100 whitespace-nowrap">
                         <CheckCircle className="w-3 h-3" aria-hidden="true" /> Resolve
                       </button>
                     </div>
-                    <select
-                      aria-label="Assign employee"
-                      value={detail.conversation.assignedEmployeeId || ''}
-                      onChange={(e) => handleAssign(e.target.value)}
-                      className="px-2 py-1 text-[11px] border border-slate-300 rounded bg-white max-w-[140px]"
-                    >
-                      <option value="">Assign...</option>
-                      {listQuery.data.employees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>{emp.name}</option>
-                      ))}
-                    </select>
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                      <label htmlFor="assign-owner-select" className="text-[11px] font-medium text-slate-600">
+                        Assigned owner
+                      </label>
+                      <select
+                        id="assign-owner-select"
+                        aria-label="Assign employee"
+                        value={detail.conversation.assignedEmployeeId || ''}
+                        onChange={(e) => handleAssign(e.target.value)}
+                        className="px-2 py-1 text-[11px] border border-slate-300 rounded bg-white min-w-[160px]"
+                      >
+                        <option value="">Unassigned</option>
+                        {listQuery.data.employees.map((emp) => (
+                          <option key={emp.id} value={emp.id}>{emp.name}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   {/* Message bubbles */}
-                  <div className="flex-1 p-4 space-y-3 overflow-y-auto bg-slate-50/40">
+                  <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto bg-slate-50/40">
                     {detail.messages.map((m) => {
                       const isCust = m.sender === 'customer';
                       const isSys = m.sender === 'system';
@@ -353,26 +379,72 @@ export function ConversationsPage() {
                         </div>
                       );
                     })}
+                    {sending ? (
+                      <div className="text-xs text-slate-500 italic px-1">Processing turn...</div>
+                    ) : null}
+                    <div ref={messagesEndRef} />
                   </div>
 
                   {/* Composer */}
-                  <form onSubmit={handleSendMessage} className="p-3 border-t border-slate-200 bg-white space-y-2">
-                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md w-fit text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setReplyMode('human')}
-                        className={`px-2.5 py-1 rounded font-medium ${replyMode === 'human' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
-                      >
-                        Human Reply
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setReplyMode('customer')}
-                        className={`px-2.5 py-1 rounded font-medium ${replyMode === 'customer' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
-                      >
-                        Simulate Customer Turn
-                      </button>
+                  <form onSubmit={handleSendMessage} className="p-3 border-t border-slate-200 bg-white space-y-2 shrink-0">
+                    {replyMode === 'customer' && detail.conversation.aiPaused ? (
+                      <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-900 text-[11px] px-2.5 py-1.5 rounded">
+                        <span>
+                          {detail.conversation.state === 'Customer Opted Out'
+                            ? 'Customer opted out — automated replies are disabled for compliance.'
+                            : 'AI is paused on this chat. Resume AI to receive automated replies.'}
+                        </span>
+                        {detail.conversation.state !== 'Customer Opted Out' ? (
+                          <button
+                            type="button"
+                            disabled={sending}
+                            onClick={() => handleControl('resume_ai')}
+                            className="shrink-0 font-medium underline hover:text-amber-950"
+                          >
+                            Resume AI
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md w-fit text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setReplyMode('customer')}
+                          className={`px-2.5 py-1 rounded font-medium ${replyMode === 'customer' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
+                        >
+                          Test Customer (AI)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setReplyMode('human')}
+                          className={`px-2.5 py-1 rounded font-medium ${replyMode === 'human' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
+                        >
+                          Human Reply
+                        </button>
+                      </div>
+                      <span className="text-[10px] text-slate-400">
+                        {replyMode === 'human' ? 'Pauses AI on send' : 'Triggers multilingual AI'}
+                      </span>
                     </div>
+
+                    {replyMode === 'customer' && !detail.conversation.aiPaused ? (
+                      <div className="flex flex-wrap gap-1">
+                        {QUICK_TEST_PROMPTS.map((p) => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            disabled={sending}
+                            onClick={() => sendDirectText(p.text, 'customer')}
+                            className="px-2 py-0.5 text-[10px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded hover:bg-blue-50 hover:text-blue-800 hover:border-blue-200 disabled:opacity-50"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+
                     <div className="flex gap-2">
                       <input
                         type="text"
@@ -380,8 +452,8 @@ export function ConversationsPage() {
                         onChange={(e) => setComposerText(e.target.value)}
                         placeholder={
                           replyMode === 'human'
-                            ? 'Write a manual reply (pauses AI)...'
-                            : 'Type customer reply (e.g. Kal shaam bhej dena)...'
+                            ? 'Write manual agent reply (pauses AI)...'
+                            : 'Type customer reply (EN / Hinglish / HI / TA)...'
                         }
                         aria-label="Message input"
                         className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-blue-700"
@@ -444,6 +516,9 @@ export function ConversationsPage() {
                               <StatusLabel status={op.status} />
                             </div>
                             <div className="text-[11px] font-mono text-slate-400 truncate">Key: {op.idempotencyKey}</div>
+                            {op.lastError ? (
+                              <div className="text-[11px] text-amber-700 mt-0.5">{op.lastError}</div>
+                            ) : null}
                           </div>
                         ))}
                       </div>

@@ -123,8 +123,8 @@ export function AnalyticsPage() {
               <div className="bg-white border border-slate-200 rounded-md p-4">
                 <h2 className="text-sm font-semibold text-slate-900">Resolution Time Distribution</h2>
                 <p className="text-xs text-slate-500 mb-3">Recorded outcomes grouped by elapsed time</p>
-                <div className="h-52">
-                  <ResponsiveContainer width="100%" height="100%">
+                <div className="h-52 w-full min-w-0">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <BarChart data={data.charts.resolutionTimeBuckets}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: '#64748b' }} />

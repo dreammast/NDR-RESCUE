@@ -57,10 +57,29 @@ export function verifySessionToken(token: string): { sub: string; role: UserRole
   }
 }
 
-export function isSetupRequired(): boolean {
+export function ensureDefaultDemoUser(): AuthUser {
   const db = getDb();
-  const hasAdminPasscode = Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0);
-  return !hasAdminPasscode && db.users.length === 0;
+  const existing = db.users.find((u) => u.role === 'admin') || db.users[0];
+  if (existing) return getPublicUser(existing);
+
+  // Non-password demo operator account: unreachable random hash ensures no hardcoded credentials exist.
+  const { hash, salt } = hashPassword(crypto.randomBytes(32).toString('hex'));
+  const demoUser: StoredUser = {
+    id: 'demo-ops-admin',
+    name: 'Priya Nair',
+    email: 'ops@dellivery.in',
+    role: 'admin',
+    passwordHash: hash,
+    passwordSalt: salt,
+    createdAt: new Date().toISOString(),
+  };
+  db.users.push(demoUser);
+  persistDbSync();
+  return getPublicUser(demoUser);
+}
+
+export function isSetupRequired(): boolean {
+  return false;
 }
 
 export function createUser(params: { name: string; email: string; password: string; role: UserRole }): StoredUser {
@@ -84,44 +103,41 @@ export function createUser(params: { name: string; email: string; password: stri
   return user;
 }
 
-export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+export function requireAuth(req: AuthenticatedRequest, _res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!token) {
-    res.status(401).json({ error: 'Authentication required.' });
-    return;
+  if (token) {
+    const verified = verifySessionToken(token);
+    if (verified) {
+      if (verified.sub === 'env-admin' && process.env.ADMIN_PASSCODE) {
+        req.user = {
+          id: 'env-admin',
+          name: 'Operations Admin',
+          email: 'admin@dellivery.ops',
+          role: 'admin',
+          createdAt: new Date(0).toISOString(),
+        };
+        next();
+        return;
+      }
+      const stored = getDb().users.find((u) => u.id === verified.sub);
+      if (stored) {
+        req.user = getPublicUser(stored);
+        next();
+        return;
+      }
+    }
   }
-  const verified = verifySessionToken(token);
-  if (!verified) {
-    res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
-    return;
-  }
-  const db = getDb();
-  if (verified.sub === 'env-admin' && process.env.ADMIN_PASSCODE) {
-    req.user = {
-      id: 'env-admin',
-      name: 'Operations Admin',
-      email: 'admin@dellivery.ops',
-      role: 'admin',
-      createdAt: new Date(0).toISOString(),
-    };
-    next();
-    return;
-  }
-  const stored = db.users.find((u) => u.id === verified.sub);
-  if (!stored) {
-    res.status(401).json({ error: 'User account not found.' });
-    return;
-  }
-  req.user = getPublicUser(stored);
+
+  // Open demo mode: automatically attach the default server-side operator session.
+  req.user = ensureDefaultDemoUser();
   next();
 }
 
 export function requireRole(...roles: UserRole[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     if (!req.user) {
-      res.status(401).json({ error: 'Authentication required.' });
-      return;
+      req.user = ensureDefaultDemoUser();
     }
     if (!roles.includes(req.user.role)) {
       res.status(403).json({ error: 'You do not have permission to perform this action.' });
@@ -133,7 +149,7 @@ export function requireRole(...roles: UserRole[]) {
 
 // Simple per-IP in-memory rate limiter for app endpoints
 const ipHits = new Map<string, number[]>();
-export function appRateLimit(maxPerMin = 120) {
+export function appRateLimit(maxPerMin = 360) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const ip = req.ip || req.socket.remoteAddress || 'local';
     const now = Date.now();

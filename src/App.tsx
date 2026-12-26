@@ -1,7 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AuthProvider, useAuth } from './lib/auth';
-import { AuthPage } from './pages/AuthPage';
+import { AuthProvider } from './lib/auth';
 import { OverviewPage } from './pages/OverviewPage';
 import { ShipmentsPage } from './pages/ShipmentsPage';
 import { ShipmentDetailPage } from './pages/ShipmentDetailPage';
@@ -22,34 +21,6 @@ const queryClient = new QueryClient({
   },
 });
 
-function ProtectedRoutes() {
-  const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Loading Dellivery NDR Rescue...
-      </div>
-    );
-  }
-  if (!user) {
-    return <AuthPage />;
-  }
-  return (
-    <Routes>
-      <Route path="/" element={<OverviewPage />} />
-      <Route path="/shipments" element={<ShipmentsPage />} />
-      <Route path="/shipments/:awb" element={<ShipmentDetailPage />} />
-      <Route path="/conversations" element={<ConversationsPage />} />
-      <Route path="/conversations/:id" element={<ConversationsPage />} />
-      <Route path="/monitoring" element={<MonitoringPage />} />
-      <Route path="/analytics" element={<AnalyticsPage />} />
-      <Route path="/brands" element={<BrandsPage />} />
-      <Route path="/settings" element={<SettingsPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
-}
-
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -58,7 +29,16 @@ export default function App() {
           <Routes>
             {/* Standalone mobile-first customer-facing WhatsApp-style rescue chat */}
             <Route path="/chat/:id" element={<CustomerChatPage />} />
-            <Route path="/*" element={<ProtectedRoutes />} />
+            <Route path="/" element={<OverviewPage />} />
+            <Route path="/shipments" element={<ShipmentsPage />} />
+            <Route path="/shipments/:awb" element={<ShipmentDetailPage />} />
+            <Route path="/conversations" element={<ConversationsPage />} />
+            <Route path="/conversations/:id" element={<ConversationsPage />} />
+            <Route path="/monitoring" element={<MonitoringPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/brands" element={<BrandsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

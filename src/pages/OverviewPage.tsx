@@ -219,8 +219,8 @@ export function OverviewPage() {
                     <p className="text-xs text-slate-500">Rescued/scheduled actions vs unresolved shipments</p>
                   </div>
                 </div>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                <div className="h-64 w-full min-w-0">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <BarChart data={data.charts.volumeByDay}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} />
@@ -295,8 +295,8 @@ export function OverviewPage() {
               <div className="bg-white border border-slate-200 rounded-md p-4">
                 <h2 className="text-sm font-semibold text-slate-900">Language Performance</h2>
                 <p className="text-xs text-slate-500 mb-3">Conversations initiated and resolved</p>
-                <div className="h-52 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                <div className="h-52 w-full min-w-0">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <BarChart data={data.charts.byLanguage}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="language" tick={{ fontSize: 11, fill: '#64748b' }} />

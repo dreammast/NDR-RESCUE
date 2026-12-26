@@ -137,33 +137,42 @@ Recent turns (masked): ${params.historySummary}
 Customer message (masked): "${params.maskedMessage}"`;
 
   try {
-    const interaction = await ai.interactions.create({
-      model: MODEL_NAME,
-      input: prompt,
-      system_instruction: systemInstruction,
-      generation_config: { thinking_level: 'low' },
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            language: { type: 'string', description: 'One of en, hi, hinglish, ta' },
-            intent: { type: 'string', description: 'Supported intent string' },
-            date: { type: ['string', 'null'], description: 'YYYY-MM-DD in IST if stated' },
-            slot: { type: ['string', 'null'], description: 'morning, afternoon, or evening if stated' },
-            line1: { type: ['string', 'null'], description: 'House number and street/locality if stated' },
-            landmark: { type: ['string', 'null'], description: 'Landmark if stated' },
-            city: { type: ['string', 'null'], description: 'City name if stated' },
-            pincode: { type: ['string', 'null'], description: '6-digit Indian pincode if stated' },
-            householdOrdered: { type: ['boolean', 'null'], description: 'True if customer confirms another household member ordered' },
-            confirm: { type: ['boolean', 'null'], description: 'True if explicitly confirming a pending action' },
-            reject: { type: ['boolean', 'null'], description: 'True if declining/canceling a pending action' },
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutHandle = setTimeout(() => reject(new Error('Gemini classification timeout (5s)')), 5000);
+    });
+    const interaction = await Promise.race([
+      ai.interactions.create({
+        model: MODEL_NAME,
+        input: prompt,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: 'low' },
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              language: { type: 'string', description: 'One of en, hi, hinglish, ta' },
+              intent: { type: 'string', description: 'Supported intent string' },
+              date: { type: ['string', 'null'], description: 'YYYY-MM-DD in IST if stated' },
+              slot: { type: ['string', 'null'], description: 'morning, afternoon, or evening if stated' },
+              line1: { type: ['string', 'null'], description: 'House number and street/locality if stated' },
+              landmark: { type: ['string', 'null'], description: 'Landmark if stated' },
+              city: { type: ['string', 'null'], description: 'City name if stated' },
+              pincode: { type: ['string', 'null'], description: '6-digit Indian pincode if stated' },
+              householdOrdered: { type: ['boolean', 'null'], description: 'True if customer confirms another household member ordered' },
+              confirm: { type: ['boolean', 'null'], description: 'True if explicitly confirming a pending action' },
+              reject: { type: ['boolean', 'null'], description: 'True if declining/canceling a pending action' },
+            },
+            required: ['language', 'intent'],
           },
-          required: ['language', 'intent'],
         },
-      },
+      }),
+      timeoutPromise,
+    ]).finally(() => {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
     });
     const raw = (interaction.output_text || '').trim();
     if (!raw) return { result: null, inputChars: prompt.length + systemInstruction.length, outputChars: 0 };
@@ -542,15 +551,54 @@ export async function processCustomerTurn(params: {
     .map((m) => `${m.sender}: ${maskPIIInText(m.text)}`)
     .join(' | ');
 
-  const llmOut = await classifyWithGemini({
-    maskedMessage: maskedText,
-    state,
-    reasonCode: ship.reasonCode,
-    historySummary,
-  });
+  const { date: heurDate, slot: heurSlot } = parseRelativeDateAndSlot(rawText);
+  const heurPincode = extractPincode(rawText);
 
-  if (llmOut.inputChars > 0) {
-    recordUsage(conversation, MODEL_NAME, llmOut.inputChars, llmOut.outputChars);
+  const detectHeuristicIntent = (txt: string): ConversationIntent => {
+    if (state.pendingConfirmation && (isAffirmative(txt) || /(हाँ|हां|ஆம்|உறுதி|confirm)/iu.test(txt))) return 'confirm_action';
+    if (state.pendingConfirmation && (isNegative(txt) || /(नहीं|இல்லை|வேண்டாம்)/iu.test(txt))) return 'reject_action';
+    if (/\b(human|agent|representative|call me|support|person|manager|exec)\b/i.test(txt)) return 'human_assistance';
+    if (/\b(never ordered|didn'?t order|did not order|not my order|mera order nahi|fake order)\b/i.test(txt) || /(मैंने ऑर्डर नहीं किया|நான் ஆர்டர் செய்யவில்லை)/u.test(txt)) return 'never_ordered';
+    if (/\b(family|wife|husband|brother|sister|mom|dad|mother|father|household|someone else|bhai ne|papa ne|mummy ne)\b/i.test(txt)) return 'household_ordered';
+    if (/\b(refuse|don'?t want|dont want|cancel|return it|wapas bhej|nahi chahiye)\b/i.test(txt) || /(रद्द|वापस भेज|ரத்து|திருப்பி)/u.test(txt)) return 'refuse_delivery';
+    if (/\b(prepaid|online|upi|card|link|pay online|switch)\b/i.test(txt) || /(ऑनलाइन|पेमेंट|लिंक|यूपीआई|ஆன்லைன்|கட்டணம்|லிங்க்)/u.test(txt)) return 'switch_to_prepaid';
+    if (heurDate && heurSlot) return 'reschedule_delivery';
+    if (heurDate || heurSlot || /\b(reschedule|deliver|reattempt|attempt)\b/i.test(txt)) return 'reschedule_delivery';
+    if (heurPincode || /\b(address|flat|house|street|landmark|road|lane|pincode|pin code)\b/i.test(txt)) return 'correct_address';
+    if (isAffirmative(txt)) return 'confirm_action';
+    if (isNegative(txt)) return 'reject_action';
+    return 'unclear';
+  };
+
+  const fastIntent = detectHeuristicIntent(rawText);
+  const shouldSkipLlm =
+    fastIntent === 'confirm_action' ||
+    fastIntent === 'reject_action' ||
+    fastIntent === 'human_assistance' ||
+    fastIntent === 'never_ordered' ||
+    (fastIntent === 'reschedule_delivery' && Boolean(heurDate && heurSlot)) ||
+    (fastIntent === 'correct_address' && Boolean(heurPincode)) ||
+    fastIntent === 'switch_to_prepaid' ||
+    fastIntent === 'refuse_delivery';
+
+  let llmOut: { result: LlmClassification | null; inputChars: number; outputChars: number } = {
+    result: null,
+    inputChars: 0,
+    outputChars: 0,
+  };
+
+  if (!shouldSkipLlm) {
+    llmOut = await classifyWithGemini({
+      maskedMessage: maskedText,
+      state,
+      reasonCode: ship.reasonCode,
+      historySummary,
+    });
+    if (llmOut.inputChars > 0) {
+      recordUsage(conversation, MODEL_NAME, llmOut.inputChars, llmOut.outputChars);
+    }
+  } else {
+    recordUsage(conversation, 'deterministic-fastpath', maskedText.length, 64);
   }
 
   const parsed = llmOut.result;
@@ -562,20 +610,9 @@ export async function processCustomerTurn(params: {
     conversation.language = state.language;
   }
 
-  const { date: heurDate, slot: heurSlot } = parseRelativeDateAndSlot(rawText);
-  const heurPincode = extractPincode(rawText);
-
-  let intent: ConversationIntent = (parsed?.intent as ConversationIntent) || 'unclear';
+  let intent: ConversationIntent = (parsed?.intent as ConversationIntent) || fastIntent || 'unclear';
   if (intent === 'unclear') {
-    if (/\b(human|agent|representative|call me|support|person|manager|exec)\b/i.test(rawText)) intent = 'human_assistance';
-    else if (/\b(never ordered|didn'?t order|did not order|not my order|mera order nahi|fake order)\b/i.test(rawText)) intent = 'never_ordered';
-    else if (/\b(family|wife|husband|brother|sister|mom|dad|mother|father|household|someone else|bhai ne|papa ne|mummy ne)\b/i.test(rawText)) intent = 'household_ordered';
-    else if (/\b(refuse|don'?t want|dont want|cancel|return it|wapas bhej|nahi chahiye)\b/i.test(rawText)) intent = 'refuse_delivery';
-    else if (/\b(prepaid|online|upi|card|link|pay online|switch)\b/i.test(rawText)) intent = 'switch_to_prepaid';
-    else if (heurDate || heurSlot || /\b(reschedule|deliver|reattempt|attempt)\b/i.test(rawText)) intent = 'reschedule_delivery';
-    else if (heurPincode || /\b(address|flat|house|street|landmark|road|lane|pincode|pin code)\b/i.test(rawText)) intent = 'correct_address';
-    else if (isAffirmative(rawText)) intent = 'confirm_action';
-    else if (isNegative(rawText)) intent = 'reject_action';
+    intent = fastIntent;
   }
 
   if (parsed?.confirm === true || isAffirmative(rawText)) {
@@ -629,14 +666,28 @@ export async function processCustomerTurn(params: {
   if (parsed?.pincode && validatePincodeFormat(parsed.pincode)) state.extracted.pincode = parsed.pincode;
   else if (heurPincode) state.extracted.pincode = heurPincode;
 
-  // Heuristic address extraction if message has comma-separated address and LLM wasn't available
-  if ((state.flowType === 'address' || intent === 'correct_address') && !state.extracted.line1 && rawText.includes(',') && rawText.length > 10) {
+  // Heuristic address extraction if message has comma-separated address (also updates when customer provides a revised address)
+  if ((state.flowType === 'address' || intent === 'correct_address') && !parsed?.line1 && rawText.includes(',') && rawText.length > 10) {
     const cleaned = rawText.replace(/\b[1-9]\d{5}\b/, '').trim().replace(/,+$/, '');
     const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
-    if (parts.length >= 2) {
-      state.extracted.line1 = parts.slice(0, Math.min(2, parts.length)).join(', ');
-      if (!state.extracted.landmark && parts.length >= 3) state.extracted.landmark = parts[2];
-      if (!state.extracted.city && parts.length >= 4) state.extracted.city = parts[3];
+    if (parts.length >= 3) {
+      state.extracted.line1 = parts[0];
+      if (parts.length === 3) {
+        if (/\b(near|opp|opposite|behind|beside|metro|landmark|temple|hospital|mall|school)\b/i.test(parts[1])) {
+          state.extracted.landmark = parts[1];
+          state.extracted.city = parts[2];
+        } else {
+          state.extracted.line1 = `${parts[0]}, ${parts[1]}`;
+          state.extracted.city = parts[2];
+        }
+      } else {
+        state.extracted.line1 = parts.slice(0, parts.length - 2).join(', ');
+        state.extracted.landmark = parts[parts.length - 2];
+        state.extracted.city = parts[parts.length - 1];
+      }
+    } else if (parts.length === 2 && !state.extracted.line1) {
+      state.extracted.line1 = parts[0];
+      state.extracted.city = parts[1];
     }
   }
   recordTransition(state, 'extract_information', `Extracted keys: ${Object.keys(state.extracted).filter((k) => Boolean((state.extracted as Record<string, unknown>)[k])).join(', ') || 'none'}`);
@@ -767,6 +818,7 @@ export async function processCustomerTurn(params: {
 
     // Uncertain or failed TMS write — NEVER claim success!
     recordTransition(state, 'escalate_to_human', `TMS ${pending.actionType} could not be verified: ${tmsResult.error || tmsResult.operation.status}`);
+    state.pendingConfirmation = null;
     conversation.state = 'Human Review Required';
     updateShipmentStatus(ship.awb, 'Human Review Required', { conversationStatus: 'Human Review Required' });
     pushReply(
@@ -1028,9 +1080,12 @@ export async function processCustomerTurn(params: {
     conversation.state = 'Awaiting Confirmation';
     updateShipmentStatus(ship.awb, 'Awaiting Confirmation', { conversationStatus: 'Awaiting Confirmation' });
     recordTransition(state, 'request_confirmation', `Pincode ${addrPayload.pincode} serviceable; requesting address confirmation`);
+    const landmarkDisplay = /^(near|opp|opposite|behind|beside)\b/i.test(addrPayload.landmark)
+      ? addrPayload.landmark
+      : `near ${addrPayload.landmark}`;
     pushReply(
       localizedReply(state.language, {
-        en: `Pincode ${addrPayload.pincode} is serviceable. Please confirm this updated address for order ${ship.awb}:\n${addrPayload.line1}, near ${addrPayload.landmark}, ${addrPayload.city} - ${addrPayload.pincode}\nReply Yes to update or No to edit.`,
+        en: `Pincode ${addrPayload.pincode} is serviceable. Please confirm this updated address for order ${ship.awb}:\n${addrPayload.line1}, ${landmarkDisplay}, ${addrPayload.city} - ${addrPayload.pincode}\nReply Yes to update or No to edit.`,
         hinglish: `Pincode ${addrPayload.pincode} serviceable hai. Order ${ship.awb} ke liye yeh address confirm karein:\n${addrPayload.line1}, ${addrPayload.landmark}, ${addrPayload.city} - ${addrPayload.pincode}\nUpdate karne ke liye Yes ya edit ke liye No reply karein.`,
         hi: `पिनकोड ${addrPayload.pincode} सेवा योग्य है। ऑर्डर ${ship.awb} के लिए कृपया यह पता पुष्टि करें:\n${addrPayload.line1}, ${addrPayload.landmark}, ${addrPayload.city} - ${addrPayload.pincode}\nअपडेट करने के लिए हाँ या बदलने के लिए नहीं लिखें।`,
         ta: `பின்கோடு ${addrPayload.pincode} சேவையில் உள்ளது. ஆர்டர் ${ship.awb} க்கான புதிய முகவரியை உறுதிப்படுத்தவும்:\n${addrPayload.line1}, ${addrPayload.landmark}, ${addrPayload.city} - ${addrPayload.pincode}\nஆம் அல்லது இல்லை என பதிலளிக்கவும்.`,

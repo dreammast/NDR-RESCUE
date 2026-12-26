@@ -5,7 +5,6 @@ import {
   BarChart3,
   Building2,
   LayoutDashboard,
-  LogOut,
   Menu,
   MessageSquare,
   Package,
@@ -35,7 +34,7 @@ const ROUTE_TITLES: Record<string, string> = {
 };
 
 export function AppLayout({ children, headerAction }: { children: ReactNode; headerAction?: ReactNode }) {
-  const { user, tmsConnected, logout } = useAuth();
+  const { user, tmsConnected } = useAuth();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -91,18 +90,9 @@ export function AppLayout({ children, headerAction }: { children: ReactNode; hea
         </div>
 
         <div className="pt-2 border-t border-slate-100">
-          <div className="font-medium text-slate-900 truncate">{user?.name || 'Employee'}</div>
-          <div className="text-slate-500 capitalize">{(user?.role || 'agent').replace('_', ' ')}</div>
+          <div className="font-medium text-slate-900 truncate">{user?.name || 'Priya Nair'}</div>
+          <div className="text-slate-500 capitalize">{(user?.role || 'admin').replace('_', ' ')}</div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => logout()}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Logout</span>
-        </button>
       </div>
     </div>
   );
