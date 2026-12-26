@@ -41,12 +41,13 @@ interface DetailResponse {
 }
 
 const QUICK_TEST_PROMPTS = [
-  { label: 'EN: Sunday check', text: 'Tomorrow evening please' },
-  { label: 'EN: Mon evening', text: 'Monday evening please' },
-  { label: 'Hinglish', text: 'Parso shaam ko bhej dena' },
+  { label: 'Why failed?', text: "Why wasn't it delivered and who is messaging me?" },
+  { label: 'Addr + Mon slot', text: 'Change address to 42 Indiranagar 100ft Rd, near CMH Metro, Bengaluru 560038 and deliver Monday evening' },
+  { label: 'Switch: prepaid', text: 'Actually forget rescheduling, just send me a prepaid payment link instead' },
+  { label: 'Sunday check', text: 'Tomorrow evening please' },
+  { label: 'Hinglish', text: 'Parso shaam ko bhej dena bhai' },
   { label: 'Hindi prepaid', text: 'ऑनलाइन पेमेंट लिंक भेज दीजिए' },
   { label: 'Tamil slot', text: 'நாளை மறுநாள் காலை அனுப்புங்கள்' },
-  { label: 'Addr 560038', text: '42 Indiranagar 100ft Rd, near CMH Metro, Bengaluru, 560038' },
   { label: 'Yes confirm', text: 'Yes confirm' },
   { label: 'STOP', text: 'STOP' },
 ];
@@ -63,6 +64,7 @@ export function ConversationsPage() {
   const [composerText, setComposerText] = useState('');
   const [noteText, setNoteText] = useState('');
   const [sending, setSending] = useState(false);
+  const [optimisticMsg, setOptimisticMsg] = useState<{ id: string; text: string; createdAt: string; mode: 'human' | 'customer' } | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -151,21 +153,30 @@ export function ConversationsPage() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [detail?.messages.length, activeId]);
+  }, [detail?.messages.length, activeId, optimisticMsg?.id, sending]);
 
   const sendDirectText = async (textToSend: string, mode: 'human' | 'customer') => {
-    if (!activeId || !textToSend.trim() || sending) return;
+    const trimmed = textToSend.trim();
+    if (!activeId || !trimmed || sending) return;
     setSending(true);
+    setComposerText('');
+    setOptimisticMsg({
+      id: `opt-${Date.now()}`,
+      text: trimmed,
+      createdAt: new Date().toISOString(),
+      mode,
+    });
     try {
       const endpoint = mode === 'human'
         ? `/api/conversations/${activeId}/reply`
         : `/api/conversations/${activeId}/customer-message`;
-      await apiFetch(endpoint, { method: 'POST', body: JSON.stringify({ text: textToSend.trim() }) });
-      setComposerText('');
+      await apiFetch(endpoint, { method: 'POST', body: JSON.stringify({ text: trimmed }) });
       await invalidate();
     } catch (err) {
+      setComposerText(trimmed);
       setToast({ msg: err instanceof Error ? err.message : 'Failed to send message.', type: 'error' });
     } finally {
+      setOptimisticMsg(null);
       setSending(false);
     }
   };
@@ -379,8 +390,34 @@ export function ConversationsPage() {
                         </div>
                       );
                     })}
-                    {sending ? (
-                      <div className="text-xs text-slate-500 italic px-1">Processing turn...</div>
+                    {optimisticMsg && !detail.messages.some((m) => m.text === optimisticMsg.text && m.createdAt >= optimisticMsg.createdAt) ? (
+                      <div className={`flex flex-col ${optimisticMsg.mode === 'customer' ? 'items-start' : 'items-end'}`}>
+                        <div className="text-[10px] text-slate-400 mb-0.5 px-1">
+                          {optimisticMsg.mode === 'customer' ? detail.conversation.customerNameMasked : 'Human Agent'} · Sending...
+                        </div>
+                        <div
+                          className={`max-w-[85%] px-3.5 py-2 rounded-md text-sm whitespace-pre-wrap border leading-relaxed opacity-90 ${
+                            optimisticMsg.mode === 'customer'
+                              ? 'bg-white border-slate-200 text-slate-900'
+                              : 'bg-slate-900 border-slate-900 text-white'
+                          }`}
+                        >
+                          {optimisticMsg.text}
+                        </div>
+                      </div>
+                    ) : null}
+                    {sending && (!optimisticMsg || optimisticMsg.mode === 'customer') ? (
+                      <div className="flex flex-col items-end" aria-live="polite" aria-label="Assistant is typing">
+                        <div className="text-[10px] text-slate-400 mb-0.5 px-1">Dellivery Rescue Assistant</div>
+                        <div className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-md bg-blue-50 border border-blue-200 text-xs text-blue-800">
+                          <span className="inline-flex items-center gap-1" aria-hidden="true">
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-bounce [animation-delay:-0.25s]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-bounce [animation-delay:-0.12s]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-bounce" />
+                          </span>
+                          <span>{optimisticMsg ? 'Assistant is typing...' : 'Updating...'}</span>
+                        </div>
+                      </div>
                     ) : null}
                     <div ref={messagesEndRef} />
                   </div>

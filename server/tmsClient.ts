@@ -408,7 +408,7 @@ export async function executeVerifiedTmsAction(params: {
       apiKey,
       body: payload,
       idempotencyKey: op.idempotencyKey,
-      maxRetries: 4,
+      maxRetries: 2,
     });
     op.lastHttpStatus = res.status;
     writeResponseData = res.data;

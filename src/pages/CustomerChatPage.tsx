@@ -35,6 +35,7 @@ export function CustomerChatPage() {
   const [data, setData] = useState<ChatPayload | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [optimisticMsg, setOptimisticMsg] = useState<{ id: string; text: string; createdAt: string } | null>(null);
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -58,23 +59,31 @@ export function CustomerChatPage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [data?.messages.length]);
+  }, [data?.messages.length, optimisticMsg?.id, sending]);
 
   const handleSend = async (e: FormEvent) => {
     e.preventDefault();
-    if (!text.trim() || sending) return;
+    const trimmed = text.trim();
+    if (!trimmed || sending) return;
     setSending(true);
     setError('');
+    setText('');
+    setOptimisticMsg({
+      id: `opt-${Date.now()}`,
+      text: trimmed,
+      createdAt: new Date().toISOString(),
+    });
     try {
       await apiFetch(`/api/public/chat/${encodeURIComponent(id)}/messages`, {
         method: 'POST',
-        body: JSON.stringify({ text: text.trim() }),
+        body: JSON.stringify({ text: trimmed }),
       });
-      setText('');
       await loadChat();
     } catch (err) {
+      setText(trimmed);
       setError(err instanceof Error ? err.message : 'Message failed to send.');
     } finally {
+      setOptimisticMsg(null);
       setSending(false);
     }
   };
@@ -181,8 +190,29 @@ export function CustomerChatPage() {
                 </div>
               ) : null}
 
+              {optimisticMsg && !data.messages.some((m) => m.sender === 'customer' && m.text === optimisticMsg.text && m.createdAt >= optimisticMsg.createdAt) ? (
+                <div className="flex justify-end">
+                  <div className="max-w-[85%] px-3.5 py-2 rounded-lg text-sm whitespace-pre-wrap border bg-emerald-50 border-emerald-200 text-slate-900 opacity-90">
+                    <div className="text-[10px] font-medium text-slate-500 mb-0.5">{data.conversation.customerNameMasked}</div>
+                    <div>{optimisticMsg.text}</div>
+                    <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-400 font-mono">
+                      <span>Sending...</span>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
               {sending ? (
-                <div className="text-xs text-slate-500 italic">Processing your message and verifying with delivery system...</div>
+                <div className="flex justify-start" aria-live="polite" aria-label="Assistant is typing">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.25s]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.12s]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" />
+                    </span>
+                    <span>Dellivery Assistant is typing...</span>
+                  </div>
+                </div>
               ) : null}
               <div ref={endRef} />
             </>
