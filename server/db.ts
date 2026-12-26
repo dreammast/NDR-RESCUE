@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type {
@@ -155,7 +156,12 @@ export interface DatabaseSchema {
   settings: StoredSettings;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : IS_SERVERLESS
+    ? path.join(os.tmpdir(), 'dellivery-ndr-data')
+    : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'dellivery-ndr-db.json');
 
 // Server-only symmetric key for encrypting sensitive stored PII fields (ephemeral fallback if env unset)
@@ -166,20 +172,25 @@ const ENCRYPTION_KEY = (() => {
   }
   const keyFile = path.join(DATA_DIR, 'pii-key.hex');
   const legacyKeyFile = path.join(DATA_DIR, '.pii-key');
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (fs.existsSync(keyFile)) {
-    return Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'hex');
-  }
-  if (fs.existsSync(legacyKeyFile)) {
-    const legacyHex = fs.readFileSync(legacyKeyFile, 'utf8').trim();
-    if (legacyHex.length === 64) {
-      fs.writeFileSync(keyFile, legacyHex, { mode: 0o600 });
-      return Buffer.from(legacyHex, 'hex');
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (fs.existsSync(keyFile)) {
+      return Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'hex');
     }
+    if (fs.existsSync(legacyKeyFile)) {
+      const legacyHex = fs.readFileSync(legacyKeyFile, 'utf8').trim();
+      if (legacyHex.length === 64) {
+        fs.writeFileSync(keyFile, legacyHex, { mode: 0o600 });
+        return Buffer.from(legacyHex, 'hex');
+      }
+    }
+    const generated = crypto.randomBytes(32);
+    fs.writeFileSync(keyFile, generated.toString('hex'), { mode: 0o600 });
+    return generated;
+  } catch (err) {
+    console.warn('[db] Using ephemeral in-memory encryption key:', err instanceof Error ? err.message : 'unknown');
+    return crypto.randomBytes(32);
   }
-  const generated = crypto.randomBytes(32);
-  fs.writeFileSync(keyFile, generated.toString('hex'), { mode: 0o600 });
-  return generated;
 })();
 
 export function encryptSensitive(plain: string): string {
@@ -291,21 +302,25 @@ export function getDb(): DatabaseSchema {
 
 export function persistDbSync(): void {
   if (!memoryDb) return;
-  ensureDir();
-  const tmpFile = `${DB_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(memoryDb, null, 2), { mode: 0o600 });
-  fs.renameSync(tmpFile, DB_FILE);
+  try {
+    ensureDir();
+    const tmpFile = `${DB_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(memoryDb, null, 2), { mode: 0o600 });
+    fs.renameSync(tmpFile, DB_FILE);
+  } catch (err) {
+    console.warn('[db] failed to persist database:', err instanceof Error ? err.message : 'unknown');
+  }
 }
 
 export function saveDb(): void {
+  if (IS_SERVERLESS) {
+    persistDbSync();
+    return;
+  }
   if (flushTimer) return;
   flushTimer = setTimeout(() => {
     flushTimer = null;
-    try {
-      persistDbSync();
-    } catch (err) {
-      console.error('[db] failed to flush database:', err instanceof Error ? err.message : 'unknown');
-    }
+    persistDbSync();
   }, 40);
 }
 

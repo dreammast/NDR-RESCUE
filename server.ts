@@ -3,32 +3,15 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import apiRouter from './server/routes.ts';
+import { createApiApp } from './server/apiApp.ts';
 import { startBackgroundWorkers } from './server/workers.ts';
-import { getDb } from './server/db.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
-  getDb(); // Initialize database schema on startup
-  const app = express();
+  const app = createApiApp();
   const port = Number(process.env.PORT || 3000);
-
-  app.set('trust proxy', true);
-  app.use(express.json({ limit: '1mb' }));
-
-  // Basic security headers suitable for iframe embedding in AI Studio
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    next();
-  });
-
-  app.use('/api', apiRouter);
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'API route not found.' });
-  });
 
   const isProd = process.env.NODE_ENV === 'production';
   const distCandidates = [
