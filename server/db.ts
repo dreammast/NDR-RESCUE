@@ -164,10 +164,18 @@ const ENCRYPTION_KEY = (() => {
   if (fromEnv && fromEnv.length >= 16) {
     return crypto.createHash('sha256').update(fromEnv).digest();
   }
-  const keyFile = path.join(DATA_DIR, '.pii-key');
+  const keyFile = path.join(DATA_DIR, 'pii-key.hex');
+  const legacyKeyFile = path.join(DATA_DIR, '.pii-key');
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (fs.existsSync(keyFile)) {
     return Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'hex');
+  }
+  if (fs.existsSync(legacyKeyFile)) {
+    const legacyHex = fs.readFileSync(legacyKeyFile, 'utf8').trim();
+    if (legacyHex.length === 64) {
+      fs.writeFileSync(keyFile, legacyHex, { mode: 0o600 });
+      return Buffer.from(legacyHex, 'hex');
+    }
   }
   const generated = crypto.randomBytes(32);
   fs.writeFileSync(keyFile, generated.toString('hex'), { mode: 0o600 });
@@ -301,10 +309,17 @@ export function saveDb(): void {
   }, 40);
 }
 
+let warnedKeyMismatch = false;
+
 export function getActiveTmsApiKey(): string {
   const db = getDb();
   if (db.settings.tmsApiKeyEncrypted) {
-    return decryptSensitive(db.settings.tmsApiKeyEncrypted);
+    const decrypted = decryptSensitive(db.settings.tmsApiKeyEncrypted);
+    if (decrypted) return decrypted;
+    if (!warnedKeyMismatch) {
+      warnedKeyMismatch = true;
+      console.warn('[db] Stored TMS API key could not be decrypted with current encryption key (re-connect key in Settings or set TMS_API_KEY env var).');
+    }
   }
   return process.env.TMS_API_KEY || '';
 }
